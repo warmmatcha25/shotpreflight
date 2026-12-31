@@ -1,0 +1,75 @@
+{
+  "sourceUrl": "https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/",
+  "verifiedAt": "2026-12-30",
+  "duoRequirement": "Starting April 2027 for apps built with the iOS 27.1 SDK or later.",
+  "targets": [
+    {
+      "id": "iphone-69",
+      "label": "iPhone 6.9″",
+      "portrait": [
+        [
+          1320,
+          2868
+        ],
+        [
+          1290,
+          2796
+        ],
+        [
+          1260,
+          2736
+        ]
+      ]
+    },
+    {
+      "id": "iphone-65",
+      "label": "iPhone 6.5″",
+      "portrait": [
+        [
+          1284,
+          2778
+        ],
+        [
+          1242,
+          2688
+        ]
+      ]
+    },
+    {
+      "id": "duo-outer",
+      "label": "Duo Outer",
+      "duo": true,
+      "portrait": [
+        [
+          1398,
+          2034
+        ]
+      ]
+    },
+    {
+      "id": "duo-inner",
+      "label": "Duo Inner",
+      "duo": true,
+      "portrait": [
+        [
+          2007,
+          2853
+        ]
+      ]
+    },
+    {
+      "id": "ipad-13",
+      "label": "iPad 13″",
+      "portrait": [
+        [
+          2064,
+          2752
+        ],
+        [
+          2048,
+          2732
+        ]
+      ]
+    }
+  ]
+}

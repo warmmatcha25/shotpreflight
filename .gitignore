@@ -1,0 +1,6 @@
+node_modules/
+dist/
+*.zip
+marketing-out/
+.env
+.DS_Store

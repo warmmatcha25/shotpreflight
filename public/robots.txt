@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+# Set SITE_URL to the production HTTPS origin before building to publish the sitemap URL.
