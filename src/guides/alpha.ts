@@ -1,27 +1,63 @@
 import { specs } from '../preflight';
+import { arrow, box, compare, figure, fix, label, muted, rect, tldr, tones, ink, type Tone } from './ui';
+
+const stack = (x: number, layers: [name: string, color: string][]) =>
+  layers.map(([name, color], i) => rect(x + i * 14, 40 + i * 30, 112, 52, { fill: color, stroke: '#fff', width: 2.5, rx: 8 })
+    + label(x + i * 14 + 56, 64 + i * 30, name, { fill: '#fff', weight: 800, mono: true })).join('');
+
+const channels: [string, string][] = [['R', '#c62828'], ['G', '#047857'], ['B', '#1d4ed8']];
+
+const pixels = figure(300, 'A 4-channel RGBA pixel stack is rejected; a 3-channel RGB stack is accepted',
+  label(91, 24, '4 channels (RGBA)', { weight: 800 }) + label(309, 24, '3 channels (RGB)', { weight: 800 })
+  + stack(14, [...channels, ['A = 255', '#6b7280']])
+  + stack(232, channels)
+  + box(8, 232, 182, 58, 'bad') + label(99, 257, '✕ REJECTED', { size: 17, weight: 900, fill: tones.bad.text })
+  + label(99, 277, '100% opaque, still alpha')
+  + box(210, 232, 182, 58, 'good') + label(301, 257, '✓ ACCEPTED', { size: 17, weight: 900, fill: tones.good.text })
+  + label(301, 277, 'no alpha channel'),
+  '<strong>A = 255</strong> means fully opaque, but the fourth channel still exists.');
+
+const step = (y: number, tone: Tone, number: string, title: string, detail: string) =>
+  box(8, y, 384, 58, tone) + label(36, y + 36, number, { size: 20, weight: 900, fill: tones[tone].text })
+  + label(66, y + 25, title, { anchor: 'start', weight: 800, size: 15 })
+  + label(66, y + 45, detail, { anchor: 'start', fill: muted });
+
+const pipeline = figure(344, 'Flatten pipeline: raw RGBA PNG, composite over a solid fill, save an opaque file, verify with sips',
+  step(4, 'bad', '1', 'Raw RGBA PNG', 'alpha channel present')
+  + arrow(200, 65, 200, 83)
+  + step(86, 'warn', '2', 'Composite over a solid fill', 'you choose the background color')
+  + arrow(200, 147, 200, 165)
+  + step(168, 'good', '3', '24-bit opaque PNG or JPEG', 'RGB only, same pixel size')
+  + arrow(200, 229, 200, 247)
+  + rect(8, 250, 384, 90, { fill: ink, stroke: ink })
+  + label(24, 280, '$ sips -g hasAlpha shot.png', { anchor: 'start', mono: true, fill: '#e6efe5' })
+  + label(24, 308, 'hasAlpha: no', { anchor: 'start', mono: true, weight: 800, fill: tones.good.stroke })
+  + label(24, 330, '“yes” means flatten again', { anchor: 'start', fill: '#c0d0c2' }),
+  'Flatten first, then verify the <strong>written file</strong>.');
 
 export const alphaRejection = `
-<p>If App Store Connect rejects a PNG for an alpha channel, the preview can be misleading. A dark image viewer may hide transparent edges, and an image may carry an alpha channel even if every pixel is currently opaque. Start by checking the exported file, then correct the export pipeline that produced it. Replacing transparent pixels with a solid background and saving without transparency are two distinct steps.</p>
-
-<h2>Find out what the file contains</h2>
-<p>PNG can store transparency information alongside color values. That may mean a per-pixel alpha channel or a transparency entry attached to a palette or color. Even a PNG that looks solid can retain the channel. Conversely, a small area outside rounded corners can be transparent while the center looks fine. Apple disallows alpha channels and transparency in App Store Connect screenshots. <a href="${specs.sourceUrl}">Apple’s screenshot file specifications</a></p>
-<p>Drop the final file into <a href="/#check">ShotPreflight</a> and select its destination display. An alpha-channel finding with no transparent pixels means the file carries transparency information without visible holes. If it also reports transparent pixels, decide what color should sit behind those pixels before re-exporting. Check the dimensions separately; fixing the channel does not automatically fix a one-pixel size error.</p>
-
-<h2>Figma: export an opaque frame, not a floating layer</h2>
-<p>Open the outer export frame and confirm that its Fill covers the entire canvas at full opacity. Look for hidden fills, export settings that omit the fill, transparent gradients, or corner rounding on the outermost frame. A screenshot placed inside a larger frame can leave pixels around the border transparent. Set a solid base fill first, then keep any inset device image or decorative rounding above it. Check the frame dimensions and export the frame at the intended scale. <a href="https://help.figma.com/hc/en-us/articles/360040028114-Export-static-designs-from-Figma">Figma’s static export guide</a></p>
-<p>Open the result against a contrasting background and inspect corners and thin shadows. Check the file again for an alpha channel. For a PNG that still declares alpha, flatten and export as opaque RGB PNG or choose JPEG if its compression looks acceptable. Keep the layered design file so you can regenerate without recompressing a JPEG.</p>
-
-<h2>Xcode and Simulator: compare the raw and edited copies</h2>
-<p>Capture straight from the simulated device using Xcode’s screenshot controls and save that original separately. Screenshots taken with the Mac’s desktop selection tools can capture window chrome or shadows and can have dimensions unrelated to the simulated display. Xcode’s device capture uses the device’s full resolution. If the original passes but a later file fails, check the tool that cropped, framed, or composited it. If the original already carries alpha, flatten the original on the intended background and check the result. <a href="https://developer.apple.com/documentation/xcode/capturing-screenshots-and-videos-from-devices">Apple’s Xcode capture guide</a></p>
-
-<h2>macOS Preview: convert a copy without resizing</h2>
-<p>Open the screenshot in Preview, choose <strong>File → Export</strong>, select JPEG, and save it under a new name. Use a high quality setting and check the measured dimensions. JPEG has no alpha channel. If your design has transparency and the background color matters, flatten it onto the chosen background in the source editor before converting. Opening and saving a PNG again can preserve its channel. When you need PNG for sharp text, use an export option that explicitly disables transparency or creates an RGB PNG, then verify the result. <a href="https://support.apple.com/guide/preview/convert-image-file-types-prvw1012/mac">Apple’s Preview export instructions</a></p>
-
-<h2>Fix it locally in ShotPreflight</h2>
-<ol>
-  <li>Load the failing image and choose the App Store Connect display group. Compare the detected size with the <a href="/guides/app-store-screenshot-sizes">dimension table</a> if you are unsure which target to pick.</li>
-  <li>Under <strong>Fix and export</strong>, pick the exact output size and a solid background color. Fit preserves the entire capture; Pad avoids enlarging it; Cover may crop edges. For a correctly sized file that just needs alpha removed, keep the corresponding size and check the edges against the chosen background.</li>
-  <li>Download the fixed PNG or JPEG. You can also export a PNG batch when several captures need the same treatment. The image processing happens locally in your browser.</li>
-  <li>Drop the downloaded copy back into the checker, confirm that the report clears both size and alpha, and replace the failed file in the intended locale and display slot. If the warning persists, compare filenames to confirm which file was uploaded.</li>
-</ol>
+${tldr([
+  ['bad', 'RGBA = fail', 'Even when every pixel looks solid'],
+  ['good', 'RGB = pass', 'Opaque PNG or any JPEG'],
+  ['warn', 'hasAlpha: no', 'The line you want from <code>sips</code>'],
+])}
+<p>Apple disallows <strong>alpha channels and transparency</strong> in screenshots. Your preview can’t show you whether the channel is there. <a href="${specs.sourceUrl}">Apple’s file specifications</a></p>
+<h2>Why opaque-looking PNGs fail</h2>
+${pixels}
+<p>A PNG can also carry transparency through a palette or color entry. Rounded corners and soft shadows are common hiding spots.</p>
+<h2>Flatten it in 3 steps</h2>
+${pipeline}
+${fix('Load the file, choose a <strong>background color</strong> and exact size under <strong>Fix and export</strong>, then re-check the download. Everything runs in your browser.')}
+<h2>Fix it at the source</h2>
+<h3>Figma</h3>
+<p>Give the <strong>outer export frame</strong> a 100% opaque Fill. Turn off outer corner rounding and check for hidden or gradient fills. <a href="https://help.figma.com/hc/en-us/articles/360040028114-Export-static-designs-from-Figma">Figma export guide</a></p>
+<h3>Xcode / Simulator</h3>
+<p>Capture with the <strong>device screenshot control</strong>, not a Mac desktop selection, which can add window shadows. Keep that original, then compare it with your framed copy. <a href="https://developer.apple.com/documentation/xcode/capturing-screenshots-and-videos-from-devices">Apple’s capture guide</a></p>
+<h3>macOS Preview</h3>
+<p>Use <strong>File → Export → JPEG</strong> at high quality under a new name. JPEG has no alpha channel. <a href="https://support.apple.com/guide/preview/convert-image-file-types-prvw1012/mac">Apple’s export instructions</a></p>
+${compare(
+  ['Do', ['Flatten onto your chosen background', 'Re-check dimensions against the <a href="/guides/app-store-screenshot-sizes">size table</a>', 'Replace the file in the right locale and slot']],
+  ['Don’t', ['Re-save the same PNG and hope', 'Trust a checkerboard-free preview', 'Assume an alpha fix also fixes a size error']],
+)}
+<p>Still failing? Compare filenames to confirm which file you actually uploaded. Keep the layered design file so you can regenerate without recompressing a JPEG.</p>
 `;

@@ -1,17 +1,67 @@
-export const appStoreScreenshotLocalizationChecklist = `<p>Localizing App Store screenshots involves two different kinds of text: the interface inside the capture and the caption added to the export. Check both against the App Store Connect localization you are editing. An Arabic caption above an English interface may be intentional for a technical app, but it should be a deliberate choice the reviewer can distinguish from a missing translation.</p>
-<h2>Map each locale to a real capture and caption set</h2>
-<p>Start with a short manifest that lists store locale, display slot, orientation and slide order. Use the locale identifiers supported by your uploader, and treat variants such as Simplified and Traditional Chinese as separate rows. Keep the same slide identifiers across translations, so changing the caption on slide three cannot accidentally attach it to slide four. If you import captions as CSV, quote cells that contain commas or line breaks and save the file as UTF-8. Check how the exporter handles empty cells before generating the full set.</p>
-<p>Use the intended in-app language, region, date and number formats when taking captures. Seed representative demo data so the same feature is visible across locales. Choose examples with enough space for a longer localized name or date. Inspect the App Store Connect language selector and media manager to confirm where each asset will go. Refer to <a href="https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/">Apple’s screenshot specifications</a> for device slots and scaling behavior.</p>
-<h2>Test Arabic and Hebrew as rendered images</h2>
-<p>Set the caption layout’s base direction to right-to-left and use alignment appropriate to the language. A right-aligned left-to-right string can still display mixed punctuation and numbers in the wrong order. Ask a fluent reviewer to check a real caption containing a product name, version number, or parentheses. Keep the text in logical reading order in the source file. If a layout needs to isolate an embedded left-to-right token, use the rendering system’s bidirectional support and check the resulting pixels.</p>
-<p>Use fonts with the necessary glyph coverage and shaping support. Open the actual exported image and inspect letter joining, diacritics, numeral placement, and line breaks. Check the app layout separately. Capture the screen after switching its language and layout direction, and check controls whose direction matters, such as back navigation or progress. Mirroring a whole English bitmap flips any embedded text and icons too.</p>
-<h2>Give Chinese, Japanese and Korean captions room to wrap</h2>
-<p>For Japanese and Chinese, a wrapping implementation that only looks for spaces may treat a whole headline as one word. Use a renderer with language-aware line breaking, or place intentional line breaks with reviewer input. Check for punctuation stranded at the beginning or end of a line. Confirm the font’s regional glyph forms, especially where different Han variants are available through fallback fonts. For Korean, review how spaces and syllable breaks affect the shape of the headline in the final artwork.</p>
-<p>Measure the actual caption at the chosen font size in the narrowest target frame. Inspect a thumbnail and then zoom in to check clipping around tall or stacked glyphs. For a long translation, shorten the wording with a fluent reviewer, add a deliberate line break, or adjust the frame’s caption area. Keep the most important words legible at product-page scale. Apply the same check to long German and French strings and to any caption mixing scripts.</p>
-<h2>Review the actual submission files</h2>
-<ol>
-<li>Open the first and last slide for every locale, plus each long or mixed-direction caption. Confirm the artwork, order and localized in-app state.</li>
-<li>Check width, height and alpha on the final files. Use the <a href="/guides/ipad-screenshot-sizes">iPad slot guide</a> for tablet exports and <a href="/">ShotPreflight</a> for local file checks.</li>
-<li>Upload to the intended language and display slot, then reopen the media manager and confirm the order and any scaled device variants. If you use automation, verify the <a href="/guides/fastlane-deliver-screenshot-errors">Fastlane locale-folder layout</a> before running the batch.</li>
+import { arrow, box, compare, figure, fix, label, muted, rect, tldr, tones, ink, type Tone } from './ui';
+
+// One caption safe zone (dashed) above a simplified app screen.
+const locale = (x: number, y: number, name: string, tone: Tone, caption: string, note: string, rtl = false) =>
+  label(x + 92, y + 14, name, { weight: 800 })
+  + rect(x, y + 22, 184, 178, { stroke: ink, width: 3, rx: 16 })
+  + box(x + 10, y + 32, 164, 68, tone, { dash: true, rx: 8 }) + caption
+  + [112, 134, 156].map(top => rect(x + (rtl ? 44 : 14), y + top, 126, 14, { fill: '#e4ebe5', stroke: '#e4ebe5', rx: 4 })
+    + rect(x + (rtl ? 156 : 146), y + top, 14, 14, { fill: '#a7e8cf', stroke: '#a7e8cf', rx: 4 })).join('')
+  + label(x + 92, y + 191, note, { fill: tones[tone].text, weight: 700 });
+
+const lines = (x: number, y: number, rows: string[], gap: number, rtl = false) => rows.map((value, i) =>
+  label(x, y + i * gap, value, { size: 15, weight: 800, rtl, anchor: rtl ? 'start' : 'middle' })).join('');
+
+const safeZones = figure(424, 'Caption safe zones for English, German, Japanese or Korean, and Arabic right-to-left',
+  locale(8, 0, 'English', 'good', lines(100, 71, ['Track every run'], 20), 'short baseline')
+  + locale(208, 0, 'German', 'warn', lines(300, 61, ['Behalte jeden', 'Lauf im Blick'], 22), 'often ~30% longer')
+  + locale(8, 214, 'Japanese / Korean', 'warn', lines(100, 272, ['すべての記録を', '모든 기록 확인'], 27), 'taller lines, own breaks')
+  + locale(208, 214, 'Arabic (RTL)', 'good', lines(372, 285, ['تتبّع كل جولة'], 20, true), 'mirrored layout', true),
+  'Dashed area = caption safe zone. Test the longest and tallest strings, not only English.');
+
+const step = (y: number, n: string, title: string, detail: string) =>
+  box(8, y, 384, 56, 'good') + label(34, y + 35, n, { size: 20, weight: 900, fill: tones.good.text })
+  + label(62, y + 24, title, { anchor: 'start', weight: 800, size: 15 })
+  + label(62, y + 44, detail, { anchor: 'start', fill: muted });
+
+const pipeline = figure(290, 'Four-step localization QA pipeline: manifest, render review, file check, upload and verify',
+  step(4, '1', 'Manifest', 'locale · slot · orientation · slide order')
+  + arrow(200, 61, 200, 78)
+  + step(80, '2', 'Review rendered images', 'clipping, wrapping, RTL, glyphs')
+  + arrow(200, 137, 200, 154)
+  + step(156, '3', 'Check final files', 'width · height · alpha')
+  + arrow(200, 213, 200, 230)
+  + step(232, '4', 'Upload and reopen', 'confirm language, slot and order'),
+  'Run all four before replacing a live set.');
+
+export const appStoreScreenshotLocalizationChecklist = `${tldr([
+  ['warn', '~30% longer', 'A common German buffer for captions'],
+  ['bad', 'RTL ≠ flip', 'Mirroring a bitmap flips text and icons too'],
+  ['good', '4 QA steps', 'Manifest → render → check → upload'],
+])}
+<p>Each localization has <strong>two layers of text</strong>: the app UI and your caption. Check both against the language you’re uploading to.</p>
+<h2>Caption safe zones</h2>
+${safeZones}
+<h2>4-step pipeline</h2>
+${pipeline}
+<h2>1. Build the manifest</h2>
+<p>List <strong>locale, display slot, orientation and slide order</strong>. Keep Simplified and Traditional Chinese as separate rows, and reuse the same slide IDs everywhere.</p>
+<p>For CSV captions, save as <strong>UTF-8</strong> and quote cells containing commas or line breaks. Capture with matching in-app language, region and date formats.</p>
+<h2>2. Arabic and Hebrew</h2>
+${compare(
+  ['Do', ['Set the base direction to right-to-left', 'Keep source text in logical order', 'Switch the app’s language before capturing']],
+  ['Don’t', ['Just right-align an LTR string', 'Mirror a whole English bitmap', 'Skip a fluent reviewer for numbers and parentheses']],
+)}
+<p>Check letter joining and diacritics in the <strong>exported image</strong>.</p>
+<h2>3. Chinese, Japanese and Korean</h2>
+<p>Space-based wrapping can treat a Japanese or Chinese headline as <strong>one word</strong>. Use language-aware line breaking or reviewed manual breaks.</p>
+<p>Check stranded punctuation, regional Han glyph forms and clipped tall characters at thumbnail size. If a caption won’t fit, shorten it, add a break or enlarge the caption area.</p>
+<h2>4. Check the real upload</h2>
+<ol class="steps">
+<li>Open the <strong>first and last slide</strong> of every locale, plus long or mixed-direction captions.</li>
+<li>Check size and alpha. Tablets: see <a href="/guides/ipad-screenshot-sizes">iPad slot sizes</a>.</li>
+<li>Reopen App Store Connect and confirm order and scaled variants.</li>
+<li>Automating? Verify the <a href="/guides/fastlane-deliver-screenshot-errors">Fastlane folder layout</a>.</li>
 </ol>
-<p>Keep the approved captions and the manifest together with the release assets. When one locale changes, regenerate its affected files and compare the exported order and text against that record before replacing the live set.</p>`;
+<p><a href="https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/">Apple’s slot and scaling rules</a></p>
+${fix('Export localized captions from a CSV and check every file’s <strong>size and alpha</strong> in your browser.')}`;

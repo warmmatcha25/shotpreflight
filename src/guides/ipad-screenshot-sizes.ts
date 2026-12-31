@@ -1,19 +1,62 @@
-export const ipadScreenshotSizes = `<p>Both <strong>2064 × 2752</strong> and <strong>2048 × 2732</strong> are accepted portrait sizes for the 13-inch iPad slot in App Store Connect. The 11-inch slot takes a separate set of pixel sizes. If a file lands in the wrong slot, it can be rejected even though it was captured on an iPad and looks correct in Preview. Start by matching the file to the upload slot, then troubleshoot the export.</p>
-<h2>Accepted iPad screenshot dimensions</h2>
-<table><thead><tr><th scope="col">App Store Connect slot</th><th scope="col">Portrait</th><th scope="col">Landscape</th></tr></thead><tbody>
+import { arrow, box, figure, fix, label, muted, rect, tldr, tones } from './ui';
+
+const frame = (x: number, w: number, h: number, name: string, size: string, tone: 'good' | 'warn') => {
+  const s = 0.06;
+  const width = Math.round(w * s);
+  const height = Math.round(h * s);
+  return box(x, 176 - height, width, height, tone, { width: 3, rx: 9 })
+    + label(x + width / 2, 196, name, { weight: 800 })
+    + label(x + width / 2, 214, size, { mono: true, fill: muted });
+};
+
+const frames = figure(306, 'Proportional frames for 2064×2752, 2048×2732 and 1668×2388 iPad screenshots',
+  frame(8, 2064, 2752, '13″', '2064×2752', 'good')
+  + frame(144, 2048, 2732, '13″ / 12.9″', '2048×2732', 'good')
+  + frame(284, 1668, 2388, '11″', '1668×2388', 'warn')
+  + box(8, 228, 384, 70, 'warn') + label(200, 254, '⚠ Only 16 px narrower, 20 px shorter', { weight: 800, fill: tones.warn.text })
+  + label(200, 282, 'Both 13″ sizes pass. 2064×2732 does not.'),
+  'Frames are drawn to scale. Never mix numbers from two sizes.');
+
+const flow = figure(350, 'Decision flow: choose the slot, then an accepted size, then swap width and height for landscape',
+  box(100, 4, 200, 42, 'plain') + label(200, 30, 'Which slot?', { weight: 800, size: 15 })
+  + arrow(150, 46, 101, 76) + arrow(250, 46, 299, 76)
+  + box(8, 80, 186, 118, 'good') + label(101, 104, '13″ (required)', { weight: 800 })
+  + label(101, 134, '2064×2752', { mono: true }) + label(101, 156, '2048×2732', { mono: true })
+  + label(101, 184, 'either passes', { fill: muted })
+  + box(206, 80, 186, 118, 'warn') + label(299, 104, '11″ (optional)', { weight: 800 })
+  + ['1488×2266', '1512×2316', '1668×2420', '1668×2388', '1640×2360'].map((v, i) => label(299, 124 + i * 17, v, { mono: true })).join('')
+  + arrow(101, 198, 160, 230) + arrow(299, 198, 240, 230)
+  + box(60, 232, 280, 48, 'plain') + label(200, 261, 'Landscape? Swap W × H', { weight: 800 })
+  + rect(8, 296, 384, 48, { dash: true }) + label(200, 325, '11″ empty → Apple can scale your 13″ set'),
+  'Pick the slot first, then the pixel pair, then the orientation.');
+
+export const ipadScreenshotSizes = `${tldr([
+  ['good', '2064 × 2752', '13″ portrait'],
+  ['good', '2048 × 2732', 'Also accepted for 13″'],
+  ['warn', '11″ is separate', 'Its own five sizes; optional'],
+])}
+<p>An iPad capture can look right and still be <strong>rejected for the slot</strong>. Match the file to the slot first.</p>
+${frames}
+<h2>Accepted iPad dimensions</h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="iPad screenshot dimensions"><table><thead><tr><th scope="col">Slot</th><th scope="col">Portrait</th><th scope="col">Landscape</th></tr></thead><tbody>
 <tr><th scope="row">13-inch</th><td>2064 × 2752</td><td>2752 × 2064</td></tr><tr><th scope="row">13-inch</th><td>2048 × 2732</td><td>2732 × 2048</td></tr><tr><th scope="row">11-inch</th><td>1488 × 2266</td><td>2266 × 1488</td></tr><tr><th scope="row">11-inch</th><td>1512 × 2316</td><td>2316 × 1512</td></tr><tr><th scope="row">11-inch</th><td>1668 × 2420</td><td>2420 × 1668</td></tr><tr><th scope="row">11-inch</th><td>1668 × 2388</td><td>2388 × 1668</td></tr><tr><th scope="row">11-inch</th><td>1640 × 2360</td><td>2360 × 1640</td></tr>
-</tbody></table>
-<p>Apple lists the 13-inch set as required when your app runs on iPad. If you leave the 11-inch slot empty, Apple can use scaled screenshots from the 13-inch set. You can supply dedicated 11-inch images where a narrower canvas changes the composition, such as a sidebar beside a detailed inspector. Apple also lists 2048 × 2732 for the 12.9-inch slot, so the dimensions alone cannot tell you which slot you selected. See <a href="https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/">Apple’s screenshot specifications</a> for the complete display table.</p>
-<h2>Choose a simulator based on the screen you need</h2>
-<p>Capture the interface on a simulator whose output matches an accepted pair for the slot. For a 13-inch set, either accepted pair works, so keeping your existing 2048 × 2732 layout is reasonable if the captures represent the app you are submitting. For an 11-inch set, inspect one raw capture before recording the rest. The display names in the simulator picker are convenient labels, while your upload depends on the file’s actual width and height.</p>
-<p>Set the simulator orientation first, then open the app and take a built-in screenshot. A screenshot of the simulator window made with the Mac screenshot tool can include window borders or reflect the window’s scaled size. A built-in capture saves the simulated display. On macOS, run <code>sips -g pixelWidth -g pixelHeight -g hasAlpha screenshot.png</code> against that saved file. Run the same check again on the final file after adding captions or framing.</p>
-<h2>Fix the rejection at the earliest stage</h2>
-<ol>
-<li><strong>Check the destination.</strong> Open the media manager for the app version and localization you are editing. Check whether the rejected upload went into 13-inch, 12.9-inch, or 11-inch. Move the correct export to the correct slot before changing its pixels.</li>
-<li><strong>Check the frame.</strong> In your design tool, make the outer export frame exactly one accepted width and height at 1×. Fractional bounds, export scaling, or exporting a group instead of the frame can change the result. Keep captions and decorative margins inside that frame.</li>
-<li><strong>Check the contents.</strong> If an 11-inch capture needs a marketing frame, scale the capture proportionally and place it on an opaque background. Review the available area for popovers, toolbars, and text. If the resulting interface is too small to read, recapture the feature on the intended display instead of compressing the layout.</li>
-<li><strong>Check the encoder.</strong> A correctly sized image can still fail because its PNG contains an alpha channel. See the <a href="/guides/fix-alpha-channel-rejection">alpha-channel troubleshooting guide</a> for macOS and browser checks.</li>
+</tbody></table></div>
+<p>The 13″ set is <strong>required if your app runs on iPad</strong>. Apple also lists 2048 × 2732 for the 12.9″ slot, so size alone doesn’t tell you which slot you chose. <a href="https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/">Apple’s screenshot specifications</a></p>
+<h2>Which way, which size?</h2>
+${flow}
+<h2>Capture it right</h2>
+<p>Set the Simulator’s orientation, then use its <strong>built-in screenshot</strong>. A Mac screenshot of the window can include borders or a scaled size.</p>
+<pre><code>sips -g pixelWidth -g pixelHeight \\
+     -g hasAlpha screenshot.png</code></pre>
+<p>Run the check again on the final framed or captioned file.</p>
+<h2>Fix a rejection</h2>
+<ol class="steps">
+<li><strong>Slot:</strong> did it land in 13″, 12.9″ or 11″ for the right localization?</li>
+<li><strong>Frame:</strong> export the outer frame at 1×, at an exact accepted size.</li>
+<li><strong>Contents:</strong> scale proportionally onto an opaque background. Recapture if text gets too small.</li>
+<li><strong>Encoder:</strong> remove alpha with the <a href="/guides/fix-alpha-channel-rejection">alpha-channel fix</a>.</li>
 </ol>
-<h2>Decide whether to maintain an 11-inch set</h2>
-<p>Compare the first two 13-inch screenshots at the smaller display’s apparent size. If the caption is readable and the relevant controls remain clear, Apple’s fallback can save an extra round of localized exports. If the smaller display uses a different split-view arrangement, or your 13-inch frame has dense text, capture an 11-inch-specific set and verify every locale you ship. Record the accepted pixel pair and orientation with the source files so the next release starts from a reproducible layout.</p>
-<p>Drop the final files into <a href="/">ShotPreflight</a> to inspect their actual dimensions and alpha status. For phone submissions, use the <a href="/guides/app-store-screenshot-sizes">complete screenshot size reference</a>. If export format is the remaining issue, compare <a href="/guides/png-vs-jpeg-app-store-screenshots">PNG and JPEG for App Store screenshots</a>.</p>`;
+<h2>Need a dedicated 11″ set?</h2>
+<p>Preview your first two 13″ shots at the smaller size. Capture 11″ separately if captions get hard to read or the split view differs.</p>
+<p>Also see <a href="/guides/app-store-screenshot-sizes">iPhone screenshot sizes</a> and <a href="/guides/png-vs-jpeg-app-store-screenshots">PNG vs JPEG</a>.</p>
+${fix('Drop your iPad exports in to see their <strong>actual pixels and alpha status</strong>.')}`;

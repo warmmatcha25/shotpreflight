@@ -4,3 +4,4 @@ dist/
 marketing-out/
 .env
 .DS_Store
+qa-guides/

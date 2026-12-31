@@ -1,5 +1,8 @@
 import { guidePages } from './guides';
+import { escapeHtml } from './escape';
 import { policyLinks } from './pages';
+
+export { escapeHtml };
 
 export const marketingMetadata = {
   title: 'Press / Slides',
@@ -25,13 +28,13 @@ export function siteOrigin(input?: string) {
   return url.origin;
 }
 
-export const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char =>
-  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
-
 export function sitemapEntries(origin: string) {
   const updatedOn = '2026-12-31';
   const updatedGuidePaths = new Set([
     '/guides',
+    '/guides/app-store-screenshot-sizes',
+    '/guides/fix-alpha-channel-rejection',
+    '/guides/iphone-duo-screenshots-2027',
     '/guides/ipad-screenshot-sizes',
     '/guides/app-store-screenshot-localization-checklist',
     '/guides/fastlane-deliver-screenshot-errors',

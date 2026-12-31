@@ -1,17 +1,66 @@
-export const pngVsJpegAppStoreScreenshots = `<p>Choose PNG when your screenshot depends on crisp text, hairlines, and flat interface colors. Consider JPEG for photo-heavy artwork if the smaller file still looks good at the App Store preview size. Apple accepts PNG and JPEG screenshots and rejects images with alpha channels or transparency. Both choices still need the exact dimensions of a supported display slot. See <a href="https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/">Apple’s screenshot specifications</a>.</p>
-<h2>When PNG preserves more of the screenshot</h2>
-<p>PNG compression is lossless. It preserves small lettering, straight edges and repeated flat colors without JPEG ringing around details. Large photographic areas, grain, or subtly textured backgrounds can make a PNG much larger. Before exporting, decide whether those details serve the screenshot. A lossless export can preserve fine detail, but it cannot restore quality lost when the source was already compressed.</p>
-<p>Inspect your final PNG for an alpha channel even if every visible pixel looks opaque. An encoder can keep an alpha channel filled with fully opaque values. Indexed or other PNG variants can also carry transparency information. Set a deliberate background color, composite the screenshot and its decorations onto it, and write an opaque PNG. Reopen the result and check the exported file rather than relying on the layer stack or checkerboard in your editor. The <a href="/guides/fix-alpha-channel-rejection">alpha-channel guide</a> shows checks for common capture and design tools.</p>
-<h2>When JPEG is worth comparing</h2>
-<p>JPEG can reduce file size substantially for frames filled with photographs, complex illustrations or gradients, depending on the encoder settings. Export a candidate from the original artwork at the required dimensions and compare it with an opaque PNG of the same slide. Inspect high-contrast edges around captions, thin colored icons, and any strong color transition. JPEG chroma subsampling can soften small colored lettering; compression can add ringing or block boundaries around text and interface panels.</p>
-<p>Use your editor’s high-quality setting as a starting point, then compare bytes and visual quality. Quality numbers are encoder-specific. Re-export from the master if you need another setting, since repeatedly saving a JPEG can compound artifacts. JPEG cannot carry an alpha channel, but conversion still needs a chosen background if the source layout has transparent areas. Inspect edge pixels around rounded corners or shadows for unexpected dark or light fringes.</p>
-<h2>Handle sRGB and Display P3 deliberately</h2>
-<p>Display P3 has a wider gamut than sRGB, so a wide-gamut capture can contain colors outside the range you can represent in sRGB. An embedded ICC profile tells a color-managed viewer how to interpret the file’s pixel values. If you want a predictable sRGB baseline for a mixed-device review, convert the artwork to sRGB in a color-managed editor and embed the profile where the exporter supports it. Assigning a different profile or stripping it does not perform that conversion, and can change how the image appears.</p>
-<p>If the source intentionally uses Display P3, keep a tagged wide-gamut master. Compare a rendered P3 export and a converted sRGB export on representative displays, checking saturated accents and shadows. Inspect the result after any browser, Canvas, or CI re-encoding step because the output profile and color conversion depend on that pipeline. Treat sRGB as an export choice for consistency. Use Apple’s published specifications and the destination slot for upload validation.</p>
-<h2>Compare final files before upload</h2>
-<ol>
-<li>Use the same source frame and exact target size for the PNG and JPEG tests. Consult the <a href="/guides/app-store-screenshot-sizes">dimension reference</a> for portrait and landscape pairs.</li>
-<li>Verify the format, pixel dimensions and opacity on the files you intend to upload. <a href="/">ShotPreflight</a> checks dimensions and alpha locally in your browser.</li>
-<li>Compare color, fine text and file size. Keep the smallest export that preserves the visual detail the slide needs, then open the localized variants most likely to have small captions.</li>
+import { arrow, box, compare, figure, fix, label, muted, rect, tldr, tones } from './ui';
+
+const rows: [string, string, 'good' | 'warn' | 'bad', string, 'good' | 'warn' | 'bad'][] = [
+  ['Alpha risk', 'can carry alpha', 'warn', 'none possible', 'good'],
+  ['UI text', 'crisp, lossless', 'good', 'may ring or blur', 'warn'],
+  ['Photo / gradient', 'larger file', 'warn', 'usually smaller', 'good'],
+  ['sRGB / P3', 'ICC profile ok', 'good', 'ICC profile ok', 'good'],
+];
+
+const card = figure(330, 'PNG compared with JPEG: alpha risk, UI text sharpness, photo file size and color profiles',
+  label(101, 24, 'PNG', { size: 19, weight: 900 }) + label(299, 24, 'JPEG', { size: 19, weight: 900 })
+  + rows.map(([name, png, pngTone, jpeg, jpegTone], i) => {
+    const y = 36 + i * 74;
+    return label(200, y + 16, name, { weight: 800, fill: muted })
+      + box(8, y + 24, 186, 40, pngTone) + label(101, y + 49, png, { weight: 700 })
+      + box(206, y + 24, 186, 40, jpegTone) + label(299, y + 49, jpeg, { weight: 700 });
+  }).join(''),
+  'Green = safe by default. Amber = check the exported file.');
+
+const question = (y: number, text: string, detail: string) =>
+  box(8, y, 240, 62, 'plain') + label(128, y + 27, text, { weight: 800 }) + label(128, y + 47, detail, { fill: muted });
+const answer = (y: number, text: string) =>
+  box(292, y, 100, 62, 'good') + label(342, y + 37, text, { weight: 900, size: 15, fill: tones.good.text });
+const branch = (y: number, text: string) =>
+  arrow(250, y + 31, 290, y + 31) + label(270, y + 22, text, { fill: muted });
+const down = (y: number, text: string) =>
+  arrow(128, y + 63, 128, y + 101) + label(140, y + 87, text, { anchor: 'start', fill: muted });
+
+const flow = figure(368, 'Three questions: heavy UI text means PNG; no photos means PNG; a clean smaller JPEG means JPEG, otherwise PNG',
+  question(4, 'UI text heavy?', 'small type, icons, hairlines') + answer(4, 'PNG') + branch(4, 'yes') + down(4, 'no')
+  + question(106, 'Photo heavy?', 'photos, grain, rich gradients') + answer(106, 'PNG') + branch(106, 'no') + down(106, 'yes')
+  + question(208, 'JPEG smaller and clean?', 'checked at full size') + answer(208, 'JPEG') + branch(208, 'yes') + down(208, 'no')
+  + answer(310, 'PNG').replace('x="292"', 'x="78"').replace('x="342"', 'x="128"')
+  + rect(196, 310, 196, 52, { dash: true }) + label(294, 341, 'either way: no alpha'),
+  'When in doubt, export both and compare.');
+
+export const pngVsJpegAppStoreScreenshots = `${tldr([
+  ['good', 'PNG', 'For text-heavy UI'],
+  ['warn', 'JPEG', 'Worth testing for photo-heavy slides'],
+  ['bad', 'No alpha', 'Required for both, at exact slot size'],
+])}
+<p>Apple accepts <strong>both PNG and JPEG</strong> and rejects alpha or transparency. Neither format rescues a wrong size. <a href="https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/">Apple’s screenshot specifications</a></p>
+<h2>Side by side</h2>
+${card}
+<h2>Which one should you export?</h2>
+${flow}
+<h2>PNG: sharp, but watch alpha</h2>
+<p>PNG is <strong>lossless</strong>, so lettering and flat colors stay clean. It can’t restore detail already lost in a compressed source.</p>
+<p>An encoder can keep a fully opaque alpha channel. Composite onto a solid color, save as <strong>opaque PNG</strong>, and see the <a href="/guides/fix-alpha-channel-rejection">alpha-channel fix</a>.</p>
+<h2>JPEG: smaller, but watch edges</h2>
+${compare(
+  ['Do', ['Export once from the master', 'Start at your editor’s high-quality setting', 'Pick a background for transparent areas']],
+  ['Watch for', ['Ringing or blocks around captions', 'Soft thin colored icons', 'Fringes on rounded corners and shadows']],
+)}
+<h2>sRGB or Display P3?</h2>
+<p>P3 holds <strong>colors sRGB can’t</strong>. An embedded ICC profile tells viewers how to read the pixels.</p>
+<p>For a consistent baseline, <strong>convert</strong> to sRGB in a color-managed editor. Assigning or stripping a profile doesn’t convert, and can shift colors.</p>
+<p>Using P3 on purpose? Keep a tagged master, compare both renders, and recheck after any Canvas or CI re-encode.</p>
+<h2>Before upload</h2>
+<ol class="steps">
+<li>Test both formats from one source at the <a href="/guides/app-store-screenshot-sizes">exact target size</a>.</li>
+<li>Verify format, dimensions and opacity on the final files.</li>
+<li>Keep the smallest file that still looks right, and check small localized captions.</li>
+<li>Keep the design master for later re-exports.</li>
 </ol>
-<p>Keep the design master alongside the final exports. If one format fails validation later, you can regenerate it from the original instead of resizing or recompressing the rejected asset.</p>`;
+${fix('Export <strong>PNG or JPEG</strong> at exact dimensions, with alpha removed, without uploading anything.')}`;

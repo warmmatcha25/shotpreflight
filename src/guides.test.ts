@@ -23,10 +23,31 @@ describe('screenshot guides', () => {
       const html = renderGuide(article);
       expect(html).toContain('<article><h1>' + article.title + '</h1>');
       expect(html).toContain('href="/guides"');
-      const words = article.body.replace(/<[^>]*>/g, ' ').trim().split(/\s+/);
-      expect(words.length).toBeGreaterThanOrEqual(600);
-      expect(words.length).toBeLessThanOrEqual(articles.indexOf(article) < 3 ? 900 : 850);
+      expect(html).toContain('<aside class="tldr"');
+      expect(html).toContain('href="/#check">Fix in 10 seconds → Open ShotPreflight');
+      const diagrams = article.body.match(/<svg viewBox="0 0 400 \d+" role="img" aria-label="[^"]+"/g) ?? [];
+      expect(diagrams.length).toBeGreaterThanOrEqual(2);
+      expect(diagrams.length).toBeLessThanOrEqual(3);
+      // Every word a reader sees, diagram labels included.
+      const words = article.body.replace(/<[^>]*>/g, ' ').split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word));
+      expect(words.length, article.path).toBeGreaterThanOrEqual(320);
+      expect(words.length, article.path).toBeLessThanOrEqual(450);
     }
+  });
+
+  it('renders well-formed, self-contained markup', () => {
+    const voids = new Set(['br', 'img', 'input', 'meta', 'link', 'hr', 'wbr']);
+    for (const page of guidePages) {
+      const html = renderGuide(page);
+      const open: string[] = [];
+      for (const [, closing, tag, attributes] of html.matchAll(/<(\/?)([a-z][a-z0-9]*)([^<>]*)>/gi)) {
+        if (closing) expect(open.pop(), page.path).toBe(tag);
+        else if (!voids.has(tag) && !attributes.endsWith('/')) open.push(tag);
+      }
+      expect(open, page.path).toEqual([]);
+      expect(html).not.toMatch(/<img|<image|<style|\sstyle=|url\(|NaN|undefined/);
+    }
+    expect((renderGuide(guidePages[0]).match(/<svg /g) ?? []).length).toBe(articles.length);
   });
 
   it('pairs every official tracked size with its matching landscape orientation', () => {
@@ -76,7 +97,7 @@ describe('search metadata', () => {
     expect(new Set(entries).size).toBe(entries.length);
     const lastModified = [...sitemapEntries(origin).matchAll(/<lastmod>(.*?)<\/lastmod>/g)]
       .map(([, date]) => date);
-    expect(lastModified).toHaveLength(5);
+    expect(lastModified).toHaveLength(8);
     for (const date of lastModified) {
       expect(new Date(date).toISOString().slice(0, 10)).toBe(date);
     }
