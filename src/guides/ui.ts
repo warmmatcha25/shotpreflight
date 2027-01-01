@@ -43,4 +43,4 @@ export const compare = (good: [title: string, items: string[]], bad: [title: str
     `<div class="tone-${tone}"><h3><span aria-hidden="true">${sign}</span> ${title}</h3><ul>${items.map(item => `<li>${item}</li>`).join('')}</ul></div>`).join('')}</div>`;
 
 export const fix = (text: string) =>
-  `<div class="fix"><p>${text}</p><a class="button" href="/#check">Fix in 10 seconds → Open ShotPreflight</a></div>`;
+  `<div class="fix"><p>${text}</p><a class="button" data-guide-cta href="/#check">Fix in 10 seconds → Open ShotPreflight</a></div>`;

@@ -8,6 +8,7 @@ import { siteHeader, siteFooter } from './siteLayout';
 import { exportPath, parseCaptions, uniquePath } from './captions';
 import { demoFiles, download, inspect, renderShot, zipBuilder, type RenderOptions } from './images';
 import { bindMarketing } from './marketing';
+import { trackEvent } from './analytics';
 import { duoWarning, sizeLabel, sizesFor, specs, targets, validate, type Inspection, type Size, type Target } from './preflight';
 
 const html = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
@@ -214,10 +215,38 @@ function bindWorkspace() {
       if (demo) {
         document.querySelectorAll<HTMLInputElement>('#targets input').forEach(box => { box.checked = ['iphone-69', 'duo-outer'].includes(box.value); });
       }
+      // Privacy-safe funnel: counts and preset ids only, never file names or bytes.
+      trackEvent('screenshot_upload', {
+        file_count: files.length,
+        device_preset: checked()[0]?.id ?? 'none',
+        source: demo ? 'sample' : 'upload',
+      });
       const additions: Row[] = [];
       for (const file of files) additions.push({ file, info: await inspect(file) });
       if (demo) { rows.length = 0; source.replaceChildren(); size.replaceChildren(); }
       rows.push(...additions);
+      if (additions.length) {
+        let passCount = 0;
+        let failCount = 0;
+        let hasAlphaIssue = false;
+        let hasSizeIssue = false;
+        for (const { info } of additions) {
+          if (info.alphaChannel || info.transparent) hasAlphaIssue = true;
+          for (const target of checked()) {
+            const result = validate(info, target);
+            if (result.pass) passCount++;
+            else failCount++;
+            if (result.errors.some(error => error.startsWith('Invalid dimensions'))) hasSizeIssue = true;
+          }
+        }
+        trackEvent('preflight_check_complete', {
+          file_count: additions.length,
+          pass_count: passCount,
+          fail_count: failCount,
+          has_alpha_issue: hasAlphaIssue,
+          has_size_issue: hasSizeIssue,
+        });
+      }
       loadStatus.textContent = files.length ? (demo ? 'Two demo screenshots loaded.' : 'Files inspected locally.') : '';
       status.textContent = '';
     } catch (error) { loadStatus.textContent = message(error); }
@@ -252,6 +281,14 @@ function bindWorkspace() {
   source.addEventListener('change', () => showSizes(false));
   size.addEventListener('change', showWarning);
 
+  // Exports always render to the exact target size on an opaque background,
+  // so they both resize and flatten alpha when the source needs either.
+  function fixTypeFor(info: Inspection, dimensions: Size): 'flatten_alpha' | 'resize' | 'all' {
+    const alpha = info.alphaChannel || info.transparent;
+    const resize = !info.width || !info.height || info.width !== dimensions[0] || info.height !== dimensions[1];
+    return alpha && resize ? 'all' : alpha ? 'flatten_alpha' : 'resize';
+  }
+
   function options(dimensions: Size, target: Target): RenderOptions {
     return {
       size: dimensions, mode: mode.value as RenderOptions['mode'],
@@ -279,6 +316,8 @@ function bindWorkspace() {
     try {
       const blob = await renderShot(image, { ...options(dimensions, target), type });
       download(blob, 'shotpreflight-' + target.id + '-' + dimensions.join('x') + (type === 'image/jpeg' ? '.jpg' : '.png'));
+      trackEvent('auto_fix_applied', { fix_type: fixTypeFor(row.info, dimensions), file_count: 1, device_preset: target.id });
+      trackEvent('export_download', { export_format: 'single_png', file_count: 1, device_preset: target.id });
     } finally { image.close(); }
   }));
 
@@ -310,6 +349,15 @@ function bindWorkspace() {
       } finally { image.close(); }
     }
     download(zip.finish(), localized ? 'shotpreflight-localized.zip' : 'shotpreflight-batch.zip');
+    const anyAlpha = rows.some(row => row.info.alphaChannel || row.info.transparent);
+    const anyResize = rows.some(row => !picked.some(target =>
+      sizesFor(target, row.info.width > row.info.height).some(([w, h]) => w === row.info.width && h === row.info.height)));
+    trackEvent('auto_fix_applied', {
+      fix_type: anyAlpha && anyResize ? 'all' : anyAlpha ? 'flatten_alpha' : 'resize',
+      file_count: rows.length,
+      device_preset: picked[0]?.id ?? 'none',
+    });
+    trackEvent('export_download', { export_format: 'batch_zip', file_count: rows.length, device_preset: picked[0]?.id ?? 'none' });
   }
 
   get('#batch').addEventListener('click', () => void run(() => batch(false)));
